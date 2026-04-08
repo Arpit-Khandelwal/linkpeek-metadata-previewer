@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinkPeek - URL Metadata Previewer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #0a0a0f;
+      --bg-card: #14141f;
+      --accent-mint: #00d4aa;
+      --accent-purple: #7c5cff;
+      --text-primary: #ffffff;
+      --text-muted: #8888aa;
+      --border: #2a2a3f;
+      --glow: rgba(0, 212, 170, 0.4);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: 
+        radial-gradient(ellipse at 20% 20%, rgba(124, 92, 255, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(0, 212, 170, 0.06) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 60px 24px;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-size: 2.5rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent-mint), var(--accent-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+      letter-spacing: -1px;
+    }
+
+    .tagline {
+      color: var(--text-muted);
+      font-size: 1rem;
+    }
+
+    /* Input Section */
+    .input-section {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .url-input-wrapper {
+      flex: 1;
+      position: relative;
+    }
+
+    .url-input {
+      width: 100%;
+      padding: 16px 20px;
+      padding-left: 48px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.95rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .url-input:focus {
+      border-color: var(--accent-mint);
+      box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.1);
+    }
+
+    .url-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      color: var(--text-muted);
+    }
+
+    .preview-btn {
+      padding: 16px 28px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+      font-size: 0.95rem;
+      background: linear-gradient(135deg, var(--accent-mint), #00b894);
+      color: #0a0a0f;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s;
+    }
+
+    .preview-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px var(--glow);
+    }
+
+    .preview-btn:active {
+      transform: translateY(0);
+    }
+
+    .preview-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Preview Card */
+    .preview-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      animation: fadeIn 0.4s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .preview-image {
+      width: 100%;
+      height: 200px;
+      object-fit: cover;
+      background: linear-gradient(135deg, var(--border), var(--bg-deep));
+    }
+
+    .preview-image.has-image {
+      background: none;
+    }
+
+    .preview-content {
+      padding: 24px;
+    }
+
+    .site-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .favicon {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      background: var(--border);
+    }
+
+    .site-name {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .preview-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+      line-height: 1.3;
+    }
+
+    .preview-description {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 16px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .preview-url {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent-mint);
+      word-break: break-all;
+      padding: 12px;
+      background: rgba(0, 212, 170, 0.05);
+      border-radius: 8px;
+    }
+
+    /* Copy Button */
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      padding: 10px 16px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 500;
+      background: transparent;
+      color: var(--accent-purple);
+      border: 1px solid var(--accent-purple);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent-purple);
+      color: white;
+    }
+
+    /* States */
+    .empty-state, .error-state, .loading-state {
+      text-align: center;
+      padding: 60px 24px;
+      color: var(--text-muted);
+    }
+
+    .empty-state svg {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 16px;
+      opacity: 0.4;
+    }
+
+    .error-state {
+      color: #ff6b6b;
+    }
+
+    .error-state svg {
+      width: 48px;
+      height: 48px;
+      margin-bottom: 12px;
+    }
+
+    /* Loading skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, var(--border) 25%, #3a3a4f 50%, var(--border) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 8px;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .skeleton-image {
+      width: 100%;
+      height: 200px;
+    }
+
+    .skeleton-text {
+      height: 20px;
+      margin-bottom: 12px;
+    }
+
+    .skeleton-text.short {
+      width: 60%;
+    }
+
+    .skeleton-text.medium {
+      width: 80%;
+    }
+
+    .loading-content {
+      padding: 24px;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    footer a {
+      color: var(--accent-mint);
+      text-decoration: none;
+    }
+
+    /* Responsive */
+    @media (max-width: 540px) {
+      .container {
+        padding: 40px 16px;
+      }
+
+      .logo {
+        font-size: 2rem;
+      }
+
+      .input-section {
+        flex-direction: column;
+      }
+
+      .preview-btn {
+        width: 100%;
+      }
+
+      .preview-title {
+        font-size: 1.15rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1 class="logo">LinkPeek</h1>
+      <p class="tagline">Preview any URL's metadata in seconds</p>
+    </header>
+
+    <div class="input-section">
+      <div class="url-input-wrapper">
+        <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+        <input type="url" class="url-input" id="urlInput" placeholder="Paste any URL here..." autocomplete="off">
+      </div>
+      <button class="preview-btn" id="previewBtn">Preview</button>
+    </div>
+
+    <div id="previewContainer">
+      <!-- Empty state -->
+      <div class="preview-card empty-state" id="emptyState">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <path d="M21 15l-5-5L5 21"/>
+        </svg>
+        <p>Paste a URL above to see its preview</p>
+      </div>
+    </div>
+
+    <footer>
+      <p>Built for <a href="#">Kiro V Claude</a> Hackathon</p>
+    </footer>
+  </div>
+
+  <script>
+    const urlInput = document.getElementById('urlInput');
+    const previewBtn = document.getElementById('previewBtn');
+    const previewContainer = document.getElementById('previewContainer');
+
+    let currentMetadata = null;
+
+    // Enter key triggers preview
+    urlInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        fetchMetadata();
+      }
+    });
+
+    previewBtn.addEventListener('click', fetchMetadata);
+
+    async function fetchMetadata() {
+      const url = urlInput.value.trim();
+      
+      if (!url) {
+        showError('Please enter a URL');
+        return;
+      }
+
+      // Basic URL validation
+      try {
+        new URL(url);
+      } catch {
+        showError('Please enter a valid URL');
+        return;
+      }
+
+      showLoading();
+
+      try {
+        // Use corsproxy.io to fetch the URL
+        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+        const response = await fetch(proxyUrl);
+        
+        if (!response.ok) {
+          throw new Error('Failed to fetch URL');
+        }
+
+        const data = await response.json();
+        const html = data.contents;
+
+        // Parse metadata
+        const metadata = parseMetadata(html, url);
+        currentMetadata = metadata;
+        showPreview(metadata);
+
+      } catch (error) {
+        console.error(error);
+        showError('Could not fetch metadata. The URL might be blocking requests.');
+      }
+    }
+
+    function parseMetadata(html, originalUrl) {
+      const getMeta = (selectors) => {
+        for (const selector of selectors) {
+          // Try attribute selectors
+          const attrMatch = html.match(new RegExp(`<meta[^>]*(${selector})[^>]*content=["']([^"']*)["']`, 'i'));
+          if (attrMatch && attrMatch[2]) return attrMatch[2];
+          
+          // Try property selectors (Open Graph)
+          const propMatch = html.match(new RegExp(`<meta[^>]*property=["']${selector}["'][^>]*content=["']([^"']*)["']`, 'i'));
+          if (propMatch && propMatch[2]) return propMatch[2];
+        }
+        return null;
+      };
+
+      // Extract hostname for site name
+      let siteName = getMeta(['og:site_name', 'application-name']) || '';
+      if (!siteName) {
+        try {
+          siteName = new URL(originalUrl).hostname.replace('www.', '');
+        } catch {
+          siteName = '';
+        }
+      }
+
+      // Get title
+      const title = getMeta(['og:title', 'twitter:title', 'title']) || 'Untitled';
+      
+      // Get description  
+      const description = getMeta(['og:description', 'twitter:description', 'description', 'abstract']) || '';
+      
+      // Get image
+      let image = getMeta(['og:image', 'twitter:image', 'twitter:image:src', 'image']);
+      if (image && !image.startsWith('http')) {
+        // Relative URL - make absolute
+        const base = new URL(originalUrl);
+        image = image.startsWith('//') ? base.protocol + image : base.origin + image;
+      }
+
+      // Get favicon
+      let favicon = getMeta(['icon', 'shortcut icon', 'apple-touch-icon']) || '';
+      if (favicon && !favicon.startsWith('http') && !favicon.startsWith('//')) {
+        const base = new URL(originalUrl);
+        favicon = favicon.startsWith('/') ? base.origin + favicon : base.origin + '/' + favicon;
+      } else if (favicon && favicon.startsWith('//')) {
+        favicon = 'https:' + favicon;
+      }
+
+      return {
+        title,
+        description,
+        image,
+        favicon,
+        siteName,
+        url: originalUrl
+      };
+    }
+
+    function showLoading() {
+      previewBtn.disabled = true;
+      previewBtn.textContent = 'Loading...';
+      
+      previewContainer.innerHTML = `
+        <div class="preview-card">
+          <div class="skeleton skeleton-image"></div>
+          <div class="loading-content">
+            <div class="skeleton skeleton-text short"></div>
+            <div class="skeleton skeleton-text medium"></div>
+            <div class="skeleton skeleton-text"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function showPreview(metadata) {
+      previewBtn.disabled = false;
+      previewBtn.textContent = 'Preview';
+
+      const hasImage = metadata.image;
+      
+      previewContainer.innerHTML = `
+        <div class="preview-card">
+          ${hasImage ? `<img src="${metadata.image}" class="preview-image has-image" alt="Preview" onerror="this.style.display='none'">` : ''}
+          <div class="preview-content">
+            <div class="site-info">
+              ${metadata.favicon ? `<img src="${metadata.favicon}" class="favicon" alt="" onerror="this.style.display='none'">` : ''}
+              <span class="site-name">${metadata.siteName || new URL(metadata.url).hostname}</span>
+            </div>
+            <h2 class="preview-title">${escapeHtml(metadata.title)}</h2>
+            ${metadata.description ? `<p class="preview-description">${escapeHtml(metadata.description)}</p>` : ''}
+            <div class="preview-url">${escapeHtml(metadata.url)}</div>
+            <button class="copy-btn" id="copyBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              Copy JSON
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('copyBtn').addEventListener('click', () => {
+        navigator.clipboard.writeText(JSON.stringify(metadata, null, 2));
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = 'Copied!';
+        setTimeout(() => {
+          btn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            Copy JSON
+          `;
+        }, 2000);
+      });
+    }
+
+    function showError(message) {
+      previewBtn.disabled = false;
+      previewBtn.textContent = 'Preview';
+      
+      previewContainer.innerHTML = `
+        <div class="preview-card error-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 8v4"/>
+            <path d="M12 16h.01"/>
+          </svg>
+          <p>${escapeHtml(message)}</p>
+        </div>
+      `;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
